@@ -1,0 +1,203 @@
+# DemandForecastingAI — base configuration (frozen defaults per Document 2).
+# Scenario runs override keys via a separate file; never edit these base values in place.
+
+meta:
+  master_seed: 20260725
+  config_version: "doc2-v2.0"
+  horizon_start: 2023-01-01
+  horizon_end: 2025-12-31
+  timezone: "Asia/Kolkata"
+  currency: "INR"
+
+scale:
+  n_products: 300
+  n_categories: 10
+  n_subcategories: 50
+  n_warehouses: 15
+  n_suppliers: 30
+  n_regions: 5
+  n_segments: 4
+
+regions: [North, South, East, West, Central]
+
+# 10 categories spanning storage regimes, velocity, seasonality, margin (Doc 2 §4.2).
+# margin/return_rate/elasticity are [low, high] uniform bands; unit_cost_log = [mu, sigma]
+# for a log-normal cost; shelf_life = [low, high] days; velocity_weights = P(fast, medium, slow).
+categories:
+  - {name: "Staple Foods & Grains",       storage_regime: Ambient, weather_sensitivity: 0.05, seasonality_profile: flat,          margin: [0.06, 0.14], unit_cost_log: [3.4, 0.5], shelf_life: [180, 730], return_rate: [0.00, 0.02], elasticity: [-0.7, -0.3], velocity_weights: [0.30, 0.35, 0.35]}
+  - {name: "Packaged & Processed Foods",   storage_regime: Ambient, weather_sensitivity: 0.10, seasonality_profile: mild_annual,   margin: [0.12, 0.28], unit_cost_log: [3.0, 0.6], shelf_life: [90, 365],  return_rate: [0.00, 0.03], elasticity: [-1.2, -0.6], velocity_weights: [0.20, 0.35, 0.45]}
+  - {name: "Beverages",                    storage_regime: Ambient, weather_sensitivity: 0.35, seasonality_profile: summer_peak,    margin: [0.15, 0.35], unit_cost_log: [2.7, 0.5], shelf_life: [120, 540], return_rate: [0.00, 0.02], elasticity: [-1.4, -0.7], velocity_weights: [0.30, 0.30, 0.40]}
+  - {name: "Dairy & Chilled",              storage_regime: Chilled, weather_sensitivity: 0.15, seasonality_profile: mild_annual,    margin: [0.10, 0.22], unit_cost_log: [2.9, 0.4], shelf_life: [5, 30],    return_rate: [0.00, 0.03], elasticity: [-1.0, -0.5], velocity_weights: [0.25, 0.35, 0.40]}
+  - {name: "Frozen Foods",                 storage_regime: Frozen,  weather_sensitivity: 0.30, seasonality_profile: winter_peak,    margin: [0.14, 0.30], unit_cost_log: [3.3, 0.5], shelf_life: [30, 365],  return_rate: [0.00, 0.03], elasticity: [-1.1, -0.6], velocity_weights: [0.15, 0.35, 0.50]}
+  - {name: "Personal Care",                storage_regime: Ambient, weather_sensitivity: 0.05, seasonality_profile: flat,          margin: [0.20, 0.45], unit_cost_log: [3.6, 0.7], shelf_life: [365, 1095],return_rate: [0.01, 0.05], elasticity: [-1.5, -0.8], velocity_weights: [0.10, 0.30, 0.60]}
+  - {name: "Home Care",                    storage_regime: Ambient, weather_sensitivity: 0.08, seasonality_profile: mild_annual,   margin: [0.18, 0.40], unit_cost_log: [3.4, 0.6], shelf_life: [365, 1095],return_rate: [0.00, 0.03], elasticity: [-1.3, -0.7], velocity_weights: [0.15, 0.35, 0.50]}
+  - {name: "Health & Wellness",            storage_regime: Ambient, weather_sensitivity: 0.06, seasonality_profile: flat,          margin: [0.22, 0.45], unit_cost_log: [3.9, 0.7], shelf_life: [180, 730], return_rate: [0.01, 0.04], elasticity: [-1.2, -0.6], velocity_weights: [0.10, 0.30, 0.60]}
+  - {name: "Home & Kitchen (GM)",          storage_regime: Ambient, weather_sensitivity: 0.05, seasonality_profile: mild_annual,   margin: [0.20, 0.42], unit_cost_log: [4.6, 0.9], shelf_life: [730, 1095],return_rate: [0.03, 0.10], elasticity: [-1.8, -0.9], velocity_weights: [0.08, 0.27, 0.65]}
+  - {name: "Seasonal & Festive",           storage_regime: Ambient, weather_sensitivity: 0.10, seasonality_profile: festival_peak, margin: [0.18, 0.45], unit_cost_log: [4.2, 1.0], shelf_life: [365, 1095],return_rate: [0.02, 0.08], elasticity: [-2.0, -1.0], velocity_weights: [0.10, 0.25, 0.65]}
+
+products:
+  # Pareto-skewed velocity tiers: few very-high-volume fast movers carry the revenue,
+  # a long tail of low-lambda slow movers carries the intermittency/sparsity.
+  base_demand:          # mean daily latent demand per warehouse, by velocity tier [low, high]
+    fast:   [900.0, 4500.0]
+    medium: [15.0, 250.0]
+    slow:   [0.03, 1.2]
+  weight_log: [-0.4, 0.8]        # log-normal params for weight_kg (median ~0.67 kg)
+  volume_ratio: [0.0008, 0.0015] # m^3 per kg
+  moq_scale: [0.5, 2.0]          # MOQ as a multiple of expected weekly demand
+  max_order_mult: [20.0, 60.0]   # max order qty as a multiple of MOQ
+  launch_post_start_frac: 0.10   # fraction of SKUs launched after horizon start (cold start)
+  a_intent_frac: 0.20            # fraction given a distinct secondary supplier (A-class intent)
+
+warehouses:
+  mother_dc_index: 0             # index 0 in the city table (Nagpur, Central) is the national mother DC
+  chilled_frac: 0.60
+  frozen_frac: 0.40
+  capacity_units: [50000, 2000000]
+  capacity_volume_m3: [2000, 120000]
+  holding_rate_annual: [0.15, 0.30]
+  cold_holding_premium: 0.05
+  handling_cost_per_unit: [1.5, 12.0]
+  labour_cost_index: [0.7, 1.4]
+  inbound_transport_cost_index: [0.8, 1.5]
+  receiving_capacity_per_day: [5000, 200000]
+  dispatch_capacity_per_day: [5000, 250000]
+
+suppliers:
+  domestic_frac: 0.60
+  countries_import: [China, Vietnam, Thailand, UAE, Germany, USA, Indonesia]
+  lead_time_domestic: [2, 10]
+  lead_time_import: [20, 45]
+  lead_time_std_frac: [0.15, 0.35]
+  reliability: [0.70, 0.99]
+  quality: [0.90, 0.999]
+  delay_prob_domestic: [0.02, 0.12]
+  delay_prob_import: [0.10, 0.30]
+  avg_delay_days: [1, 20]
+  cancel_prob: [0.00, 0.05]
+  moq_units: [10, 2000]
+  max_capacity_per_order: [1000, 100000]
+  payment_terms_days: [0, 90]
+  mode_domestic: [Road, Rail]
+  mode_import: [Sea, Air]
+  risk_low_max: 0.30
+  risk_high_min: 0.44
+
+weather:
+  temp_noise_sd: 2.0          # daily temperature noise (C)
+  rain_threshold_mm: 10.0     # monsoon precip above this => "Rain" regime
+  flood_mm: 120.0             # precip at/above this => "Flood" regime (rare tail)
+  heatwave_temp: 41.0         # temp at/above this => "HeatWave" regime (rare tail)
+  storm_prob: 0.01            # daily probability of a "Storm" regime
+
+promotions:
+  # Festival sales run on these category_ids (Beverages, Packaged, PersonalCare, Home&Kitchen, Seasonal).
+  festival_categories: [3, 2, 6, 9, 10]
+  festival_discount: [0.15, 0.40]
+  festival_uplift_base: 1.5
+  festival_lead_days: 12
+  festival_duration: 10
+  weekend_skus: [30, 50]
+  weekend_discount: [0.05, 0.15]
+  weekend_uplift_base: 0.4
+  flash_per_year: 20
+  flash_discount: [0.20, 0.40]
+  flash_duration: [1, 2]
+  flash_uplift_base: 1.2
+  coupon_per_month_skus: [25, 45]
+  coupon_discount: [0.05, 0.20]
+  coupon_duration: [5, 10]
+  coupon_uplift_base: 0.5
+  clearance_frac_per_quarter: 0.05
+  clearance_discount: [0.20, 0.50]
+  clearance_duration: [7, 14]
+  clearance_uplift_base: 1.0
+  bogo_per_year_skus: [10, 30]
+  bogo_duration: [3, 7]
+  bogo_uplift_base: 1.3
+  regional_per_year: [4, 8]
+  regional_discount: [0.10, 0.25]
+  regional_duration: [5, 10]
+  regional_uplift_base: 0.8
+  marketing_per_year: [8, 16]
+  marketing_discount: [0.00, 0.10]
+  marketing_duration: [7, 21]
+  marketing_uplift_base: 0.6
+  min_margin_floor: 0.02      # net price >= cost*(1+floor) except loss-leaders (BOGO/Clearance)
+  promo_cap_default: 4.0      # cap on demand_multiplier
+  pull_forward_frac: 0.30     # fraction of uplift borrowed from future (registered for G8)
+
+# Scheduled business events (Doc 2 §18). Overlays applied by the simulator (G8+);
+# G7 records them to the event log. scope: "all" | "region:X" | "category:N" | "supplier:N" | "warehouse:N".
+events:
+  - {name: "Fuel Price Spike",        event_type: FuelPriceIncrease, start_date: 2023-06-01, duration_days: 400, scope: "all",          cost_mult: 1.15}
+  - {name: "West Regional Flood",     event_type: Flood,             start_date: 2024-07-20, duration_days: 14,  scope: "region:West",   demand_mult: 1.20, lead_time_add_days: 5}
+  - {name: "Import Supplier Outage",  event_type: SupplierDisruption,start_date: 2024-09-01, duration_days: 60,  scope: "supplier:30",   cost_mult: 1.10, lead_time_add_days: 15}
+  - {name: "Festive Demand Surge",    event_type: DemandSurge,       start_date: 2024-10-25, duration_days: 20,  scope: "category:10",   demand_mult: 1.40}
+  - {name: "Warehouse Fire",          event_type: WarehouseFire,     start_date: 2025-03-10, duration_days: 21,  scope: "warehouse:7",   demand_mult: 1.00}
+  - {name: "Inflation Wave",          event_type: Inflation,         start_date: 2025-01-01, duration_days: 365, scope: "all",           cost_mult: 1.08, demand_mult: 0.97}
+
+demand:
+  global_scale: 0.96              # revenue-reconciliation lever (calibrated to hit ~6,500 Cr/yr)
+  region_factors: {North: 1.10, South: 1.05, East: 0.95, West: 1.15, Central: 0.90}
+  dispersion_by_velocity: {fast: 8.0, medium: 3.0, slow: 1.0}  # NegBin r; lower => more over-dispersed
+  trend_annual: [-0.05, 0.15]     # per-product annual growth band
+  weekly_weekend_lift: 0.35       # weekend demand lift
+  yearly_amplitude: 0.30          # base yearly seasonality amplitude (scaled by category profile)
+  monthly_paycycle_lift: 0.15     # lift on the first paycycle_days of each month
+  paycycle_days: 5
+  weather_response: 1.0
+  stockout_decay_gamma: 0.5       # demand erosion per unit recent stockout rate
+  stockout_decay_window: 14
+  stockout_decay_floor: 0.6       # floor on the stockout-history multiplier
+  econ_annual_drift: -0.02
+  lifecycle_ramp_days: 90         # logistic ramp for SKUs launched after horizon start
+  lambda_cap: 50.0                # cap lambda at this multiple of base (prevents explosion)
+  pull_forward_dip: 0.20          # post-promo demand dip depth
+  pull_forward_days: 5
+
+inventory:
+  service_z: {fast: 2.05, medium: 1.645, slow: 1.28}  # ABC-proxy service levels (98/95/90%)
+  review_period_days: {fast: 1, medium: 7, slow: 7}
+  damage_rate_daily: 0.0005
+  shrinkage_rate_daily: 0.0003
+  perishable_spoilage_rate_daily: 0.010
+  perishable_shelf_life_days: 60  # SKUs at/below this shelf life incur spoilage loss
+  warmup_cover_days: 21           # initial stock = safety stock + this many days of mean demand
+
+finance:
+  ordering_cost_per_po: 500.0     # fixed cost per purchase order (INR), drives EOQ
+  goodwill_penalty_per_lost_unit: 5.0
+
+transport:
+  mode_base_rate: {Road: 0.012, Rail: 0.006, Sea: 0.0015, Air: 0.05}  # INR per kg-km
+  emission_factor: {Road: 0.10, Rail: 0.03, Sea: 0.01, Air: 0.60}     # kg CO2 per tonne-km
+  circuity: {Road: 1.3, Rail: 1.2, Sea: 1.1, Air: 1.0}                # distance inflation by mode
+  fixed_cost_per_shipment: 2000.0
+
+returns:
+  return_lag_days: 7
+  restock_frac_durable: 0.80      # durable returns mostly restocked
+  restock_frac_perishable: 0.20   # perishable returns mostly scrapped
+
+classification:
+  abc_a_share: 0.80               # SKUs making up the top 80% of revenue -> A
+  abc_b_share: 0.95               # next 15% -> B; remainder -> C
+  xyz_x_max: 0.5                  # demand CoV <= 0.5 -> X (predictable)
+  xyz_y_max: 1.0                  # 0.5 < CoV <= 1.0 -> Y; > 1.0 -> Z (erratic)
+
+defects:
+  missing_rate: 0.008             # observable tables only; ground truth stays pristine
+  duplicate_rate: 0.002
+  price_error_rate: 0.001
+  inventory_mismatch_rate: 0.002
+
+segments:
+  - {name: "Urban Premium", elasticity_mult: 0.6, promo_sensitivity: 0.7, avg_basket: 1200.0, channel_online_frac: 0.55}
+  - {name: "Urban Value",   elasticity_mult: 1.0, promo_sensitivity: 1.0, avg_basket: 700.0,  channel_online_frac: 0.45}
+  - {name: "Semi-Urban",    elasticity_mult: 1.2, promo_sensitivity: 1.2, avg_basket: 500.0,  channel_online_frac: 0.30}
+  - {name: "Rural",         elasticity_mult: 1.5, promo_sensitivity: 1.5, avg_basket: 350.0,  channel_online_frac: 0.10}
+
+output:
+  dir: "synthetic_data/v0.3"
+  compression: "snappy"
