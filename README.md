@@ -1,6 +1,6 @@
 <div align="center">
 
-# 📦 DemandForecastingAI
+# DemandForecastingAI
 
 ### Intelligent Demand Forecasting & Inventory Optimization Platform for Retail Supply Chains
 
@@ -15,7 +15,7 @@
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-102%20passing-brightgreen)
 ![Ruff](https://img.shields.io/badge/lint-ruff-261230?logo=ruff&logoColor=white)
-![License](https://img.shields.io/badge/license-see%20§19-lightgrey)
+![License](https://img.shields.io/badge/license-unlicensed-lightgrey)
 
 </div>
 
@@ -23,37 +23,36 @@
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
-1. [Business Problem](#1--business-problem) ·
-2. [Solution Overview](#2--solution-overview) ·
-3. [Key Features](#3--key-features) ·
-4. [Architecture](#4--architecture) ·
-5. [Project Structure](#5--project-structure) ·
-6. [Pipeline Walkthrough](#6--pipeline-walkthrough) ·
-7. [Results](#7--results) ·
-8. [Dashboard](#8--dashboard) ·
-9. [API](#9--api) ·
-10. [Installation & Quickstart](#10--installation--quickstart) ·
-11. [MLOps](#11--mlops) ·
-12. [Why Synthetic Data?](#12--why-synthetic-data) ·
-13. [Generalization](#13--generalization) ·
-14. [Engineering Decisions](#14--engineering-decisions) ·
-15. [Future Work](#15--future-work) ·
-16. [Interview Talking Points](#16--interview-talking-points) ·
-17. [Acknowledgements](#17--acknowledgements) ·
-18. [License](#18--license)
+1. [Business Problem](#1-business-problem) ·
+2. [Solution Overview](#2-solution-overview) ·
+3. [Key Features](#3-key-features) ·
+4. [Architecture](#4-architecture) ·
+5. [Project Structure](#5-project-structure) ·
+6. [Pipeline Walkthrough](#6-pipeline-walkthrough) ·
+7. [Results](#7-results) ·
+8. [Dashboard](#8-dashboard) ·
+9. [API](#9-api) ·
+10. [Installation & Quickstart](#10-installation--quickstart) ·
+11. [MLOps](#11-mlops) ·
+12. [Why Synthetic Data?](#12-why-synthetic-data) ·
+13. [Generalization](#13-generalization) ·
+14. [Engineering Decisions](#14-engineering-decisions) ·
+15. [Future Work](#15-future-work) ·
+16. [Acknowledgements](#16-acknowledgements) ·
+17. [License](#17-license)
 
 ---
 
-## 1. 💼 Business Problem
+## 1. Business Problem
 
 Retailers live and die by a single question: **how much of each product should sit in each location, and when should it be replenished?** Getting it wrong is expensive in two directions at once:
 
 | Failure mode | Consequence |
 |---|---|
-| 📉 **Under‑stocking** | Stockouts → lost sales, eroded service level, customer churn |
-| 📦 **Over‑stocking** | Excess holding cost, tied‑up working capital, obsolescence and spoilage |
+| **Under‑stocking** | Stockouts → lost sales, eroded service level, customer churn |
+| **Over‑stocking** | Excess holding cost, tied‑up working capital, obsolescence and spoilage |
 
 Most planning teams still react with spreadsheets and rules of thumb ("reorder when stock drops below two weeks of average sales"). Those heuristics ignore seasonality, promotions, weather, supplier lead‑time variability, and demand volatility that differs wildly from one SKU to the next. The result is **capital trapped in the wrong inventory and revenue leaking through the wrong stockouts** — simultaneously.
 
@@ -61,63 +60,63 @@ A modern supply chain needs demand forecasts that are *accurate at the SKU × lo
 
 ---
 
-## 2. 🧭 Solution Overview
+## 2. Solution Overview
 
 DemandForecastingAI is a full forecast‑to‑decision pipeline built around one deliberate idea: **design the data‑generating process so the ground truth is known.**
 
 - **Synthetic enterprise, known truth.** A configurable fictional retailer (300 SKUs × 15 warehouses × 3 years) is simulated as an operating business — demand, censored fulfillment, replenishment, transport, returns — so imperfections like stockouts and lost sales *emerge* rather than being sprinkled in. Latent demand is stored **separately** from stockout‑censored sales, so models train on what a retailer actually observes and are evaluated against true demand.
-- **Forecast → decision → rupees.** Forecasts don't stop at an error metric. They size safety stock from the *forecast‑error* distribution, feed a reorder policy, and are scored by a business KPI simulation in currency (holding cost, working capital, fill rate).
+- **Forecast to decision to rupees.** Forecasts don't stop at an error metric. They size safety stock from the *forecast‑error* distribution, feed a reorder policy, and are scored by a business KPI simulation in currency (holding cost, working capital, fill rate).
 - **Auditable end‑to‑end.** A scored validation gate, a fail‑fast invariant checker, and a reproducibility manifest make every stage inspectable; a recommendation engine and dashboard make the output actionable.
 
-> **Why this is different from "train XGBoost on a Kaggle CSV":** the benchmark is *designed*, the truth is *known*, the pipeline is *frozen and re‑runnable*, and the deliverable is *inventory actions with a rupee impact* — not just a MAPE.
+> **Why this is different from "train a model on a Kaggle CSV":** the benchmark is *designed*, the truth is *known*, the pipeline is *frozen and re‑runnable*, and the deliverable is *inventory actions with a rupee impact* — not just a MAPE.
 
 ---
 
-## 3. ✨ Key Features
+## 3. Key Features
 
 | Area | What it does |
 |---|---|
-| 🏭 **Synthetic Enterprise** | 16‑stage process simulator → full ERP dataset (~4.9M inventory & demand‑truth rows, ~3M sales, ~210k POs), invariant‑gated with a reproducibility manifest |
-| ✅ **Data Validation** | 6‑layer scored gate that **measures its own detection precision/recall** against a logged defect ground truth |
-| 🔎 **EDA** | Reproducible profiler that confirms intended effects (seasonality, promo uplift, sparsity, ABC/XYZ) are present |
-| 🧱 **Feature Engineering** | Leakage‑safe calendar + lag + rolling + holiday/weather features (all strictly past‑only) |
-| 📈 **Forecasting** | Baseline ladder → **LightGBM global model** with per‑ABC/XYZ evaluation and improvement‑vs‑baseline reporting |
-| 🎛️ **Hyperparameter Tuning** | Optuna (WAPE‑minimizing, after the baseline exists) |
-| 🔬 **Explainability** | SHAP global feature importance |
-| 📊 **Experiment Tracking** | MLflow (params, metrics, importances, git/seed reproducibility tags) |
-| 📦 **Inventory Optimization** | EOQ / reorder point / safety stock from forecast error; baseline‑vs‑optimized KPIs **in INR** |
-| 🧾 **Recommendation Engine** | Prioritized Order / Hold / Reduce actions ranked by rupee impact |
-| ⚡ **FastAPI** | REST endpoints serving forecasts, recommendations, and KPIs |
-| 🖥️ **Dashboard** | Streamlit + Plotly executive/forecast/inventory/recommendation views |
-| 🔁 **Generalization** | Frozen pipeline re‑run on an independently generated dataset instance; external‑data adapter |
-| 🧪 **Testing** | 102 tests (unit + property‑style invariants + smoke) |
-| 🚀 **CI/CD** | GitHub Actions (ruff + pytest); Docker image serving the API |
+| **Synthetic Enterprise** | 16‑stage process simulator → full ERP dataset (~4.9M inventory & demand‑truth rows, ~3M sales, ~210k POs), invariant‑gated with a reproducibility manifest |
+| **Data Validation** | 6‑layer scored gate that **measures its own detection precision/recall** against a logged defect ground truth |
+| **EDA** | Reproducible profiler that confirms intended effects (seasonality, promo uplift, sparsity, ABC/XYZ) are present |
+| **Feature Engineering** | Leakage‑safe calendar + lag + rolling + holiday/weather features (all strictly past‑only) |
+| **Forecasting** | Baseline ladder → **LightGBM global model** with per‑ABC/XYZ evaluation and improvement‑vs‑baseline reporting |
+| **Hyperparameter Tuning** | Optuna (WAPE‑minimizing, after the baseline exists) |
+| **Explainability** | SHAP global feature importance |
+| **Experiment Tracking** | MLflow (params, metrics, importances, git/seed reproducibility tags) |
+| **Inventory Optimization** | EOQ / reorder point / safety stock from forecast error; baseline‑vs‑optimized KPIs **in INR** |
+| **Recommendation Engine** | Prioritized Order / Hold / Reduce actions ranked by rupee impact |
+| **FastAPI** | REST endpoints serving forecasts, recommendations, and KPIs |
+| **Dashboard** | Streamlit + Plotly executive/forecast/inventory/recommendation views |
+| **Generalization** | Frozen pipeline re‑run on an independently generated dataset instance; external‑data adapter |
+| **Testing** | 102 tests (unit + property‑style invariants + smoke) |
+| **CI/CD** | GitHub Actions (ruff + pytest); Docker image serving the API |
 
 ---
 
-## 4. 🏗️ Architecture
+## 4. Architecture
 
 ```mermaid
 flowchart TD
-    A["⚙️ Configuration<br/>(YAML, single source of truth)"] --> B["🏭 Synthetic Enterprise Generator<br/>Module 1 · 16 sub-generators"]
-    B --> C["✅ Data Validation<br/>Module 2 · 6-layer scored gate"]
-    C --> D["🔎 EDA<br/>Module 3 · effect confirmation"]
-    D --> E["🧱 Feature Engineering<br/>Module 4 · leakage-safe"]
-    E --> F["📈 Forecasting<br/>Module 5 · baselines → LightGBM"]
-    F --> G["📦 Inventory Optimization<br/>Module 6 · EOQ / ROP / safety stock"]
-    G --> H["🧾 Recommendation Engine<br/>Module 7 · ranked by ₹ impact"]
-    H --> I["⚡ FastAPI<br/>Module 9 · REST serving"]
-    H --> J["🖥️ Streamlit Dashboard<br/>Module 8 · exec views"]
-    I --> K["👤 End User<br/>planner / CXO"]
+    A["Configuration<br/>(YAML, single source of truth)"] --> B["Synthetic Enterprise Generator<br/>Module 1 · 16 sub-generators"]
+    B --> C["Data Validation<br/>Module 2 · 6-layer scored gate"]
+    C --> D["EDA<br/>Module 3 · effect confirmation"]
+    D --> E["Feature Engineering<br/>Module 4 · leakage-safe"]
+    E --> F["Forecasting<br/>Module 5 · baselines → LightGBM"]
+    F --> G["Inventory Optimization<br/>Module 6 · EOQ / ROP / safety stock"]
+    G --> H["Recommendation Engine<br/>Module 7 · ranked by rupee impact"]
+    H --> I["FastAPI<br/>Module 9 · REST serving"]
+    H --> J["Streamlit Dashboard<br/>Module 8 · exec views"]
+    I --> K["End User<br/>planner / CXO"]
     J --> K
 
     subgraph X ["Cross-cutting: MLOps (Module 11)"]
-        M1["🎛️ Optuna tuning"]
-        M2["🔬 SHAP explainability"]
-        M3["📊 MLflow tracking"]
+        M1["Optuna tuning"]
+        M2["SHAP explainability"]
+        M3["MLflow tracking"]
     end
     F -.-> X
-    B -.->|"different seed / external adapter"| R["🔁 Generalization (Phase F)<br/>frozen pipeline, new data instance"]
+    B -.->|"different seed / external adapter"| R["Generalization (Phase F)<br/>frozen pipeline, new data instance"]
     R -.-> F
 ```
 
@@ -125,7 +124,7 @@ flowchart TD
 
 ---
 
-## 5. 📁 Project Structure
+## 5. Project Structure
 
 ```
 DemandForecastingAI/
@@ -159,7 +158,7 @@ DemandForecastingAI/
 
 ---
 
-## 6. 🔧 Pipeline Walkthrough
+## 6. Pipeline Walkthrough
 
 <details open>
 <summary><b>Click to expand / collapse module details</b></summary>
@@ -183,25 +182,25 @@ DemandForecastingAI/
 
 ---
 
-## 7. 📊 Results
+## 7. Results
 
 > All figures below are **measured outputs** from actual runs on the full dataset (300 SKUs × 15 warehouses × 3 years). Test window = final 6 months (~828k series‑days).
 
-### A) 🤖 Machine Learning Results
+### A) Machine Learning Results
 
 | Model | WAPE ↓ | RMSE ↓ | Note |
 |---|---:|---:|---|
 | Seasonal‑naive (baseline reference) | 0.510 | 869 | The bar every model must beat |
 | Naive | 0.460 | 781 | |
 | Moving average | 0.387 | 655 | |
-| **🏆 LightGBM (global, tweedie)** | **0.332** | **560** | **−34.8% WAPE / −35.6% RMSE vs seasonal‑naive** |
+| **LightGBM (global, tweedie)** | **0.332** | **560** | **−34.8% WAPE / −35.6% RMSE vs seasonal‑naive** |
 | LightGBM + Optuna (8 trials) | 0.336 | — | −34.2% vs seasonal‑naive (tuning confirms the default is strong) |
 
 - **Bias** ≈ 0 (no systematic over/under‑forecasting).
 - **WAPE is the primary metric** (robust to intermittent zeros that break MAPE); results are also computed **per ABC × XYZ segment**.
 - **Top SHAP features:** `roll_mean_28`, `roll_std_28`, `roll_mean_7`, `lag_1`, `is_weekend`, `xyz_code`, `holiday_hint`, `day_of_week` — recent‑demand dynamics plus calendar/holiday signal.
 
-### B) 💰 Business Results
+### B) Business Results
 
 | KPI | Baseline | Optimized | Δ |
 |---|---:|---:|---:|
@@ -221,11 +220,11 @@ DemandForecastingAI/
 | Data‑validation verdict | **PASS** · defect recovery **precision 1.00 / recall 0.996** |
 | ABC / XYZ distribution | 17 / 33 / 250 · 30 / 105 / 165 |
 
-> ⚠️ **Honest caveat (kept, not hidden):** the inventory win is stated as **holding cost & working capital at matched service** — *not* a total‑cost claim. Total cost is dominated by margin‑weighted stockout opportunity cost that both policies incur at a fixed service level; a per‑SKU newsvendor service optimization is listed as future work.
+> **Note.** The inventory result is stated as **holding cost & working capital at matched service** — not a total‑cost claim. Total cost is dominated by margin‑weighted stockout opportunity cost that both policies incur at a fixed service level; a per‑SKU newsvendor service optimization is listed as future work.
 
 ---
 
-## 8. 🖥️ Dashboard
+## 8. Dashboard
 
 A Streamlit + Plotly executive dashboard renders the platform's artifacts across four tabs: **Executive KPIs**, **Forecast vs Actual**, **Inventory (baseline vs optimized)**, and **Recommendations**.
 
@@ -253,7 +252,7 @@ streamlit run src/dfai/dashboard/app.py    # serves at http://localhost:8501
 
 ---
 
-## 9. ⚡ API
+## 9. API
 
 The FastAPI service (`dfai.api.main`) exposes **read/serving** endpoints over the precomputed artifacts. Launch with `uvicorn dfai.api.main:app --reload` and browse interactive docs at `http://localhost:8000/docs`.
 
@@ -268,7 +267,7 @@ The FastAPI service (`dfai.api.main`) exposes **read/serving** endpoints over th
 
 ---
 
-## 10. 🚀 Installation & Quickstart
+## 10. Installation & Quickstart
 
 ```bash
 # 1) Clone
@@ -317,24 +316,24 @@ docker run -p 8000:8000 -v "$PWD/synthetic_data:/app/synthetic_data" dfai
 
 ---
 
-## 11. 🛠️ MLOps
+## 11. MLOps
 
 | Concern | Implementation |
 |---|---|
-| 🎛️ **Hyperparameter tuning** | **Optuna** minimizes validation WAPE (only *after* the baseline ladder exists — a deliberate discipline rule) |
-| 🔬 **Explainability** | **SHAP** global feature importance on the tree model |
-| 📊 **Experiment tracking** | **MLflow** (sqlite backend) logs params, metrics, SHAP importances, and reproducibility tags (git commit, seed) |
-| 🔁 **Reproducibility** | Single master seed → deterministic, path‑keyed RNG; a run **manifest** records config version, seed, git commit, and library versions |
-| 🧪 **Testing** | 102 tests: unit, **property‑style invariants** (inventory identity, censoring, non‑negativity), and smoke tests |
-| 🚀 **CI/CD** | **GitHub Actions** runs ruff + pytest on push/PR |
-| 🐳 **Containerization** | **Docker** image installs the package and serves the FastAPI app |
+| **Hyperparameter tuning** | **Optuna** minimizes validation WAPE (only *after* the baseline ladder exists — a deliberate discipline rule) |
+| **Explainability** | **SHAP** global feature importance on the tree model |
+| **Experiment tracking** | **MLflow** (sqlite backend) logs params, metrics, SHAP importances, and reproducibility tags (git commit, seed) |
+| **Reproducibility** | Single master seed → deterministic, path‑keyed RNG; a run **manifest** records config version, seed, git commit, and library versions |
+| **Testing** | 102 tests: unit, **property‑style invariants** (inventory identity, censoring, non‑negativity), and smoke tests |
+| **CI/CD** | **GitHub Actions** runs ruff + pytest on push/PR |
+| **Containerization** | **Docker** image installs the package and serves the FastAPI app |
 
 ---
 
-## 12. 🧪 Why Synthetic Data?
+## 12. Why Synthetic Data?
 
 <details>
-<summary><b>The interviewer's favorite question — answered.</b></summary>
+<summary><b>Rationale</b></summary>
 
 - **No public enterprise ERP dataset exists.** Real end‑to‑end retail ERP data (demand, inventory, POs, shipments, returns, promotions, weather) is proprietary and rarely released.
 - **Ground truth is known by construction.** Because the data‑generating process is *designed*, true (latent) demand is stored separately from stockout‑censored sales — so forecast quality and the cost of censoring are both directly measurable.
@@ -344,11 +343,11 @@ docker run -p 8000:8000 -v "$PWD/synthetic_data:/app/synthetic_data" dfai
 
 </details>
 
-### 🔀 Synthetic vs. Real Data — what actually differs
+### Synthetic vs. Real Data — what actually differs
 
 This project is built and evaluated on the **synthetic** dataset. A **real** retail dataset is the intended future validation target (via the adapter). The distinction matters, so it is stated plainly:
 
-| Dimension | 🧪 Synthetic enterprise (used here) | 🏬 Real retail dataset (future work) |
+| Dimension | Synthetic enterprise (used here) | Real retail dataset (future work) |
 |---|---|---|
 | **Ground‑truth demand** | **Known** — true latent demand is stored separately from stockout‑censored sales | **Unknown** — only observed (censored) sales exist; no demand oracle |
 | **Reproducibility** | Fully regenerable from a single master seed | A fixed historical snapshot; not regenerable |
@@ -361,11 +360,11 @@ This project is built and evaluated on the **synthetic** dataset. A **real** ret
 
 **How the two are bridged.** The data layer is **contract‑first**: the synthetic generator and the real‑data adapter emit the *same schema*, so the identical feature/forecasting/optimization pipeline runs on either — "swap only the data source." Today that swap is demonstrated across independent **synthetic** instances (§13); the adapter (`dfai.realdata.adapter`) maps an external sales frame onto the schema, filling covariates the real source lacks (holiday/weather) with neutral stubs and computing ABC/XYZ.
 
-> ⚠️ **Honest scope:** results reported in this README are on synthetic data. Because real data has *no latent‑demand oracle*, the censoring‑aware evaluation (train on observed, score against true demand) is only fully possible on synthetic data — on real data the target becomes observed sales. **Validation on an actual external retail dataset remains future work (§15).**
+> **Scope.** Results reported in this README are on synthetic data. Because real data has *no latent‑demand oracle*, the censoring‑aware evaluation (train on observed, score against true demand) is only fully possible on synthetic data — on real data the target becomes observed sales. Validation on an actual external retail dataset remains future work (§15).
 
 ---
 
-## 13. 🔁 Generalization
+## 13. Generalization
 
 The forecasting pipeline was **validated across independently generated synthetic enterprise instances using frozen models** — the identical, unchanged pipeline was re‑run on a second dataset produced with a different master seed:
 
@@ -376,11 +375,11 @@ The forecasting pipeline was **validated across independently generated syntheti
 
 The improvement over the baseline is **stable across independently generated instances**, indicating the *architecture* is not overfit to a single data realization.
 
-> ⚠️ **Scope of this claim.** This is generalization across **synthetic** instances of the same designed schema — *not* a claim of generalization to real‑world data. **Validation on an external, real retail dataset is future work** (§15). An adapter (`dfai.realdata.adapter`) that maps a raw external sales frame onto the platform schema is provided so the identical pipeline can consume real data ("swap only the data source").
+> **Scope.** This is generalization across **synthetic** instances of the same designed schema — not a claim of generalization to real‑world data. Validation on an external, real retail dataset is future work (§15). An adapter (`dfai.realdata.adapter`) that maps a raw external sales frame onto the platform schema is provided so the identical pipeline can consume real data ("swap only the data source").
 
 ---
 
-## 14. 🧠 Engineering Decisions
+## 14. Engineering Decisions
 
 <details>
 <summary><b>Why these choices (expand)</b></summary>
@@ -399,7 +398,7 @@ The improvement over the baseline is **stable across independently generated ins
 
 ---
 
-## 15. 🗺️ Future Work
+## 15. Future Work
 
 - [ ] Validate on an **external, real retail dataset** through the provided adapter (Phase F production)
 - [ ] **DVC** for data/artifact versioning
@@ -412,31 +411,13 @@ The improvement over the baseline is **stable across independently generated ins
 
 ---
 
-## 16. 🎤 Interview Talking Points
+## 16. Acknowledgements
 
-**What this project demonstrates**
-
-- **Machine Learning** — a benchmarked global gradient‑boosted forecaster (−34.8% WAPE vs a strong baseline), tuned and explained.
-- **Time Series** — leakage‑safe lag/rolling features, temporal hold‑out evaluation, per‑ABC/XYZ segmentation, intermittent‑demand awareness (WAPE > MAPE).
-- **Inventory Optimization** — EOQ / reorder point / safety stock, forecast‑error‑driven policy, KPI simulation in currency.
-- **Simulation** — an operating‑process generator with known ground truth and hard invariants (inventory identity, censoring).
-- **Software Engineering** — modular `src/` package, config‑driven design, deterministic seeding, clean CLIs, ruff‑linted.
-- **Testing** — 102 tests including property‑style invariants and defect‑recovery scoring.
-- **MLOps** — Optuna, SHAP, MLflow, reproducibility manifest, GitHub Actions CI, Docker.
-- **Serving & Visualization** — FastAPI service and a Streamlit executive dashboard.
-- **Data & Product Sense** — the deliverable is *prioritized inventory actions with rupee impact*, not just an error metric.
-
-> *"I designed a synthetic retail enterprise with known ground‑truth demand, built a validation gate that scores its own precision/recall, trained a LightGBM forecaster that beats baselines by ~35%, and used it to drive inventory optimization that cuts working capital ~9% at equal service — then re‑ran the frozen pipeline on an independently generated instance and reproduced the gain."*
+Built as a design‑first engineering project. Standard open‑source tooling is gratefully used: **NumPy, pandas, PyArrow, pydantic, scikit‑learn, LightGBM, Optuna, SHAP, MLflow, FastAPI, Streamlit, Plotly, pytest, ruff**. The four design specifications in [`docs/`](docs/) were authored before implementation and drive the system.
 
 ---
 
-## 17. 🙏 Acknowledgements
-
-Built as a design‑first flagship engineering project. Standard open‑source tooling gratefully used: **NumPy, pandas, PyArrow, pydantic, scikit‑learn, LightGBM, Optuna, SHAP, MLflow, FastAPI, Streamlit, Plotly, pytest, ruff**. The four design specifications in [`docs/`](docs/) were authored before implementation and drive the system.
-
----
-
-## 18. 📄 License
+## 17. License
 
 This repository does **not** yet include a `LICENSE` file. Before any public release, add one — **MIT** is recommended for a portfolio project:
 
@@ -445,13 +426,3 @@ MIT License — add a LICENSE file at the repository root.
 ```
 
 Until then, all rights are reserved by the author.
-
----
-
-<div align="center">
-
-**⭐ If this project is useful or interesting, consider starring the repository.**
-
-*Designed before it was coded. Every number ties to a reproducible run.*
-
-</div>
