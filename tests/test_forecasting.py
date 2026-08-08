@@ -34,7 +34,13 @@ def test_metrics_perfect_forecast():
 def test_forecast_runs_and_beats_nothing_broken(tables):
     out = run_forecast(tables, split_date="2023-03-01")
     overall = out["report"]["overall"]
-    assert set(overall) == {"naive", "seasonal_naive", "moving_avg", "lightgbm"}
+    assert set(overall) == {
+        "naive", "seasonal_naive", "moving_avg",
+        "linear_regression", "random_forest", "xgboost", "catboost", "lightgbm",
+    }
     assert overall["lightgbm"]["rmse"] >= 0
     assert len(out["predictions"]) > 0
     assert (out["predictions"]["forecast"] >= 0).all()
+    # Improvement is reported per non-baseline model.
+    per_model = out["report"]["improvement_over_seasonal_naive"]["per_model"]
+    assert set(per_model) == set(overall) - {"naive", "seasonal_naive"}

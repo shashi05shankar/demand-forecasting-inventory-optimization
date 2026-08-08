@@ -25,7 +25,10 @@ def test_adapter_produces_forecastable_tables():
     assert tables["dim_product"]["abc_class"].notna().all()
     out = run_forecast(tables, split_date="2023-03-15")
     assert out["report"]["test_rows"] > 0
-    assert set(out["report"]["overall"]) == {"naive", "seasonal_naive", "moving_avg", "lightgbm"}
+    assert set(out["report"]["overall"]) == {
+        "naive", "seasonal_naive", "moving_avg",
+        "linear_regression", "random_forest", "xgboost", "catboost", "lightgbm",
+    }
 
 
 def test_generalization_two_instances(small_config):

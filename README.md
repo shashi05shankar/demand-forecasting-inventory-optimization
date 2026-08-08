@@ -80,7 +80,7 @@ DemandForecastingAI is a full forecast‑to‑decision pipeline built around one
 | **Data Validation** | 6‑layer scored gate that **measures its own detection precision/recall** against a logged defect ground truth |
 | **EDA** | Reproducible profiler that confirms intended effects (seasonality, promo uplift, sparsity, ABC/XYZ) are present |
 | **Feature Engineering** | Leakage‑safe calendar + lag + rolling + holiday/weather features (all strictly past‑only) |
-| **Forecasting** | Baseline ladder → **LightGBM global model** with per‑ABC/XYZ evaluation and improvement‑vs‑baseline reporting |
+| **Forecasting** | 8-model global ladder (naive/seasonal-naive/moving-avg → linear regression, random forest, XGBoost, CatBoost, **LightGBM**) plus a classical single-series benchmark (Holt-Winters, ARIMA, **SARIMA**, Prophet with ADF / decomposition / ACF-PACF), per-ABC evaluation vs baseline |
 | **Hyperparameter Tuning** | Optuna (WAPE‑minimizing, after the baseline exists) |
 | **Explainability** | SHAP global feature importance |
 | **Experiment Tracking** | MLflow (params, metrics, importances, git/seed reproducibility tags) |
@@ -186,21 +186,37 @@ DemandForecastingAI/
 
 > All figures below are **measured outputs** from actual runs on the full dataset (300 SKUs × 15 warehouses × 3 years). Test window = final 6 months (~828k series‑days).
 
-### A) Machine Learning Results
+### A) Machine Learning Results — per-SKU global-model ladder
 
-| Model | WAPE ↓ | RMSE ↓ | Note |
-|---|---:|---:|---|
-| Seasonal‑naive (baseline reference) | 0.510 | 869 | The bar every model must beat |
-| Naive | 0.460 | 781 | |
-| Moving average | 0.387 | 655 | |
-| **LightGBM (global, tweedie)** | **0.332** | **560** | **−34.8% WAPE / −35.6% RMSE vs seasonal‑naive** |
-| LightGBM + Optuna (8 trials) | 0.336 | — | −34.2% vs seasonal‑naive (tuning confirms the default is strong) |
+The full benchmark ladder (Document 2 §21), evaluated on the same temporal hold-out and reported as WAPE improvement over the seasonal-naive baseline:
 
-- **Bias** ≈ 0 (no systematic over/under‑forecasting).
-- **WAPE is the primary metric** (robust to intermittent zeros that break MAPE); results are also computed **per ABC × XYZ segment**.
-- **Top SHAP features:** `roll_mean_28`, `roll_std_28`, `roll_mean_7`, `lag_1`, `is_weekend`, `xyz_code`, `holiday_hint`, `day_of_week` — recent‑demand dynamics plus calendar/holiday signal.
+| Model | WAPE ↓ | RMSE ↓ | WAPE improvement vs seasonal-naive |
+|---|---:|---:|---:|
+| Seasonal-naive (baseline) | 0.510 | 869 | — |
+| Naive | 0.460 | 781 | — |
+| Moving average | 0.387 | 655 | +24.1% |
+| Linear regression (one-hot) | 0.415 | 615 | +18.7% |
+| Random forest | 0.341 | 576 | +33.1% |
+| CatBoost (tweedie) | 0.338 | 569 | +33.7% |
+| **LightGBM (production, tweedie)** | **0.332** | **560** | **+34.8%** |
+| XGBoost (tweedie) | 0.331 | 560 | +35.0% |
 
-### B) Business Results
+- Gradient boosters cluster at the top; XGBoost edges LightGBM by ~0.2 pts WAPE, but **LightGBM is retained as the production model** (speed, native categoricals) and feeds the inventory pipeline — cutting **WAPE 34.8% and RMSE 35.5% vs seasonal-naive**. Optuna tuning (8 trials) confirms the default is already strong (WAPE 0.336).
+- **Bias** ≈ 0; WAPE is the primary metric (see note below); per-ABC WAPE reported for every model.
+- **Top SHAP features:** `roll_mean_28`, `roll_std_28`, `roll_mean_7`, `lag_1`, `is_weekend`, `xyz_code`, `holiday_hint`, `day_of_week`.
+
+### B) Classical time-series benchmark — aggregate daily series
+
+MAPE is undefined on intermittent per-SKU demand (linear regression scores a 1,059% per-SKU MAPE — precisely why WAPE is used above). For a directly comparable, recognizable classical benchmark, single-series models are fit on the **aggregated daily demand total** with ADF stationarity (p = 0.000, d = 0), seasonal decomposition, and ACF/PACF-informed order selection:
+
+| Model | MAPE ↓ | WAPE ↓ | RMSE ↓ |
+|---|---:|---:|---:|
+| Holt-Winters (additive, period 7) | 17.99% | 0.179 | 517,732 |
+| ARIMA(1,0,2) | 17.59% | 0.187 | 587,312 |
+| Prophet | 15.96% | 0.162 | 484,294 |
+| **SARIMA(1,0,1)(1,1,1,7)** | **10.70%** | **0.121** | 478,894 |
+
+### C) Business Results
 
 | KPI | Baseline | Optimized | Δ |
 |---|---:|---:|---:|
@@ -403,8 +419,7 @@ The improvement over the baseline is **stable across independently generated ins
 - [ ] Validate on an **external, real retail dataset** through the provided adapter (Phase F production)
 - [ ] **DVC** for data/artifact versioning
 - [ ] **Model registry** + automated promotion in MLflow
-- [ ] **Prophet** statistical benchmark in the ladder
-- [ ] **LSTM / Temporal Fusion Transformer** deep‑learning benchmarks
+- [ ] **LSTM / Temporal Fusion Transformer** deep‑learning benchmarks (the two remaining stretch rungs of the §21 ladder)
 - [ ] **Per‑SKU newsvendor** service‑level optimization (total‑cost minimization)
 - [ ] Explicit **promotion / cross‑product** features in the feature store
 - [ ] **Kubernetes / cloud** deployment of the API and dashboard

@@ -33,3 +33,6 @@ mlflow.db
 Thumbs.db
 .vscode/
 .idea/
+
+# CatBoost training artifacts
+catboost_info/
